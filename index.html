@@ -51,26 +51,27 @@
   @keyframes schwenk { from { transform:translateX(0); } to { transform:translateX(var(--weg, 0px)); } }
   .cam .fehler { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--grau); font-size:2.4vh; }
   #heimweg { display:flex; flex-direction:column; min-height:0; }
-  #liste { flex:1; display:flex; flex-direction:column; gap:.8vh; overflow:hidden; min-height:0; }
-  .zeile { display:grid; grid-template-columns:1fr auto; align-items:center; gap:2vw;
+  #liste { flex:1; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:repeat(3,1fr); grid-auto-flow:column; gap:1vh 1.2vw; overflow:hidden; min-height:0; }
+  .zeile { display:grid; grid-template-columns:1fr auto; align-items:center; gap:1vw;
            background:var(--innen); border-radius:1.1vh; padding:.7vh 1.6vw; border-left:.7vh solid var(--gruen); flex:1; min-height:0; }
   .zeile.orange { border-left-color:var(--orange); }
   .zeile.rot { border-left-color:var(--rot); }
   .zeile.zug { border-left-color:var(--blau); }
-  .name { font-size:2.8vh; font-weight:700; line-height:1.1; }
-  .detail { font-size:1.8vh; color:var(--grau); margin-top:.1vh; line-height:1.1; }
-  .zeit { font-size:3.8vh; font-weight:700; font-variant-numeric:tabular-nums; text-align:right; }
-  .zugzeit { font-size:2.2vh; font-weight:600; text-align:right; line-height:1.2; font-variant-numeric:tabular-nums; }
+  .name { font-size:3.2vh; font-weight:700; line-height:1.1; }
+  .detail { font-size:2vh; color:var(--grau); margin-top:.1vh; line-height:1.1; }
+  .zeit { font-size:4.2vh; font-weight:700; font-variant-numeric:tabular-nums; text-align:right; }
+  .zugzeit { font-size:2.4vh; font-weight:600; text-align:right; line-height:1.2; font-variant-numeric:tabular-nums; }
   .versp { color:var(--orange); }
   #stand { font-size:2.2vh; margin-top:1.2vh; }
 
   #unten { grid-column:1 / 3; display:grid; grid-template-columns:34fr 66fr; gap:2vh; }
   #radio { display:flex; align-items:center; gap:2vw; }
   #radio h2 { margin:0; }
-  .knopf { font:inherit; font-size:3vh; padding:1.2vh 2.4vw; border-radius:1.2vh; border:none;
+  .knopf { font:inherit; font-size:2.4vh; padding:.9vh 1.2vw; border-radius:1.2vh; border:none;
            background:#2a3140; color:var(--text); cursor:pointer; }
   .knopf.aktiv { background:var(--blau); color:#08140d; font-weight:700; }
   .knopf:focus { outline:.5vh solid #fff; outline-offset:.4vh; }
+  #radioknoepfe { display:flex; flex-wrap:wrap; gap:.8vh .8vw; }
   #radiostatus { font-size:2.4vh; }
   #news h2 { margin-bottom:.8vh; }
   #schlagzeile { font-size:3.2vh; line-height:1.3; transition:opacity .6s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -118,7 +119,7 @@
   <div id="unten">
     <div class="karte" id="radio">
       <h2>Radio</h2>
-      <button class="knopf" id="srf3">SRF 3</button>
+      <div id="radioknoepfe"></div>
       <div id="radiostatus" class="grau">Aus</div>
     </div>
     <div class="karte" id="news">
@@ -148,7 +149,13 @@ const MITARBEITER = [
   // { name: "Manuel",  ort: "" },
 ];
 
-const RADIO = { name: "SRF 3", url: "https://stream.srg-ssr.ch/m/drs3/aacp_32" };
+const RADIOS = [
+  { name: "SRF 3",       url: "https://stream.srg-ssr.ch/srgssr/srf3/mp3/128" },
+  { name: "SRF 4 News",  url: "https://stream.srg-ssr.ch/srgssr/srf4news/mp3/128" },
+  { name: "SRF Virus",   url: "https://stream.srg-ssr.ch/srgssr/srfvirus/mp3/128" },
+  { name: "Energy Rock", url: "https://energyrock.ice.infomaniak.ch/energyrock-high.mp3" },
+  { name: "Vintage Radio", url: "https://vintageradio.ice.infomaniak.ch/vintageradio-high.mp3" },
+];
 
 const NEWS_FEED = "https://www.pv-magazine.de/feed/";
 const HERSTELLER = ["Aiko", "Trina", "Longi", "Solarfabrik", "SoliTek", "SMA", "SolarEdge",
@@ -270,16 +277,27 @@ function heimwegPlan(erstesMal) {
 
 // ===== Radio =====
 const audio = new Audio();
-$("srf3").onclick = () => {
-  const b = $("srf3");
-  if (b.classList.contains("aktiv")) {
+let aktuellerSender = null;
+RADIOS.forEach((r, n) => {
+  const b = document.createElement("button");
+  b.className = "knopf"; b.textContent = r.name; b.id = "radio" + n;
+  b.onclick = () => radioKlick(n);
+  $("radioknoepfe").appendChild(b);
+});
+function radioKlick(n) {
+  const alle = document.querySelectorAll("#radioknoepfe .knopf");
+  if (aktuellerSender === n) {
     audio.pause(); audio.removeAttribute("src"); audio.load();
-    b.classList.remove("aktiv"); $("radiostatus").textContent = "Aus"; return;
+    alle.forEach(x => x.classList.remove("aktiv"));
+    aktuellerSender = null; $("radiostatus").textContent = "Aus"; return;
   }
-  audio.src = RADIO.url;
-  audio.play().then(() => { b.classList.add("aktiv"); $("radiostatus").textContent = "Läuft: " + RADIO.name; })
-    .catch(() => $("radiostatus").textContent = "Stream nicht erreichbar");
-};
+  audio.src = RADIOS[n].url;
+  audio.play().then(() => {
+    alle.forEach(x => x.classList.remove("aktiv"));
+    $("radio" + n).classList.add("aktiv");
+    aktuellerSender = n; $("radiostatus").textContent = "Läuft: " + RADIOS[n].name;
+  }).catch(() => $("radiostatus").textContent = "Stream nicht erreichbar");
+}
 
 // ===== Solar-News =====
 let meldungen = [], newsIndex = 0;
@@ -339,14 +357,15 @@ function nachtsNeuladen() {
 }
 
 // ===== Start =====
-uhr(); setInterval(uhr, 1000);
+uhr();
+setTimeout(function () { uhr(); setInterval(uhr, 60000); }, (60 - new Date().getSeconds()) * 1000 - new Date().getMilliseconds());
 wetter(); setInterval(wetter, 15 * 60000);
 webcam(); setInterval(webcam, 10 * 60000);
 heimwegPlan(true); setInterval(() => heimwegPlan(false), 60000);
 newsLaden(); setInterval(newsLaden, 30 * 60000); setInterval(newsZeigen, 20000);
 setInterval(verschieben, 5 * 60000);
 setInterval(nachtsNeuladen, 60000);
-$("srf3").focus();
+$("radio0").focus();
 </script>
 </body>
 </html>
