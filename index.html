@@ -51,16 +51,16 @@
   @keyframes schwenk { from { transform:translateX(0); } to { transform:translateX(var(--weg, 0px)); } }
   .cam .fehler { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--grau); font-size:2.4vh; }
   #heimweg { display:flex; flex-direction:column; min-height:0; }
-  #liste { flex:1; display:flex; flex-direction:column; gap:1.4vh; overflow:hidden; }
+  #liste { flex:1; display:flex; flex-direction:column; gap:.8vh; overflow:hidden; min-height:0; }
   .zeile { display:grid; grid-template-columns:1fr auto; align-items:center; gap:2vw;
-           background:var(--innen); border-radius:1.4vh; padding:1.6vh 2vw; border-left:.8vh solid var(--gruen); }
+           background:var(--innen); border-radius:1.1vh; padding:.7vh 1.6vw; border-left:.7vh solid var(--gruen); flex:1; min-height:0; }
   .zeile.orange { border-left-color:var(--orange); }
   .zeile.rot { border-left-color:var(--rot); }
   .zeile.zug { border-left-color:var(--blau); }
-  .name { font-size:4.2vh; font-weight:700; }
-  .detail { font-size:2.5vh; color:var(--grau); margin-top:.3vh; }
-  .zeit { font-size:5.6vh; font-weight:700; font-variant-numeric:tabular-nums; text-align:right; }
-  .zugzeit { font-size:3.4vh; font-weight:600; text-align:right; line-height:1.35; font-variant-numeric:tabular-nums; }
+  .name { font-size:2.8vh; font-weight:700; line-height:1.1; }
+  .detail { font-size:1.8vh; color:var(--grau); margin-top:.1vh; line-height:1.1; }
+  .zeit { font-size:3.8vh; font-weight:700; font-variant-numeric:tabular-nums; text-align:right; }
+  .zugzeit { font-size:2.2vh; font-weight:600; text-align:right; line-height:1.2; font-variant-numeric:tabular-nums; }
   .versp { color:var(--orange); }
   #stand { font-size:2.2vh; margin-top:1.2vh; }
 
@@ -142,10 +142,10 @@ const MITARBEITER = [
   { name: "Mirco",    ort: "2575 Hagneck" },
   { name: "Max",      ort: "3422 Kirchberg BE" },
   { name: "Gabriela", ort: "Thalwil", bahnhof: "Thalwil" },
+  { name: "Nico",     ort: "Obersiggenthal" },
+  { name: "Melanie",  ort: "Birmensdorf" },
   // Wohnort ergänzen und die zwei Schrägstriche am Zeilenanfang löschen:
   // { name: "Manuel",  ort: "" },
-  // { name: "Nico",    ort: "" },
-  // { name: "Melanie", ort: "" },
 ];
 
 const RADIO = { name: "SRF 3", url: "https://stream.srg-ssr.ch/m/drs3/aacp_32" };
@@ -245,7 +245,7 @@ async function zugZeile(m) {
   const text = zuege.map(c => {
     const versp = c.from.delay ? ` <span class="versp">+${c.from.delay}'</span>` : "";
     return hhmm(new Date(c.from.departure)) + versp + ` <span class="grau">(${dauerMin(c.duration)} min)</span>`;
-  }).join("<br>");
+  }).join(" · ");
   return `<div class="zeile zug"><div><div class="name">🚆 ${esc(m.name)}</div>` +
          `<div class="detail">Zug · ${FUSSWEG_MIN} min Fussweg eingerechnet</div></div><div class="zugzeit">${text}</div></div>`;
 }
