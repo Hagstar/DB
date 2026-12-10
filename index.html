@@ -24,7 +24,10 @@
   h2 { margin:0 0 1.2vh; font-size:2.2vh; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--blau); }
   .grau { color:var(--grau); }
 
-  #links { display:grid; grid-template-rows:auto auto 1fr; gap:2vh; min-height:0; }
+  #links { display:grid; grid-template-rows:auto auto 1.3fr 1fr; gap:2vh; min-height:0; }
+  #radar { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+  #radar .rahmen { flex:1; min-height:0; border-radius:1.2vh; overflow:hidden; background:var(--innen); }
+  #radar iframe { width:100%; height:100%; border:0; display:block; pointer-events:none; }
   #uhr { font-size:13vh; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
   #datum { font-size:3.4vh; margin-top:1vh; }
 
@@ -41,7 +44,17 @@
                      border:1px dashed var(--linie); border-radius:1.2vh; font-size:2.4vh; color:var(--grau); padding:2vh; }
   #linkedin iframe { width:100%; height:100%; border:0; }
 
-  #rechts { display:grid; grid-template-rows:auto 1fr; gap:2vh; min-height:0; }
+  #rechts { display:grid; grid-template-rows:auto auto 1fr; gap:2vh; min-height:0; }
+  #abfahrten { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+  #abfahrten h2 { display:flex; justify-content:space-between; }
+  #abfahrten h2 span { color:var(--grau); font-weight:400; letter-spacing:0; text-transform:none; }
+  .abf { display:grid; grid-template-columns:9vw 8vw 1fr 6vw; align-items:center; gap:1.2vw;
+         font-size:3vh; padding:.9vh 0; border-bottom:1px solid var(--linie); font-variant-numeric:tabular-nums; }
+  .abf:last-child { border-bottom:none; }
+  .abf .linie { background:var(--innen); border-radius:.8vh; padding:.2vh .6vw; font-size:2.4vh; font-weight:700; text-align:center; }
+  .abf .ziel { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .abf .gleis { color:var(--grau); font-size:2.4vh; text-align:right; }
+  .abf .knapp { color:var(--orange); }
   #webcam { padding-bottom:1.6vh; }
   #webcam h2 { display:flex; justify-content:space-between; }
   #webcam h2 span { color:var(--grau); font-weight:400; letter-spacing:0; text-transform:none; }
@@ -95,6 +108,10 @@
       </div>
       <div id="vorschau"></div>
     </div>
+    <div class="karte" id="radar">
+      <h2>Regenradar</h2>
+      <div class="rahmen"><iframe id="radarframe" title="Regenradar" loading="lazy"></iframe></div>
+    </div>
     <div class="karte" id="linkedin">
       <h2>Neu auf LinkedIn</h2>
       <!-- Hier den Einbettungscode vom Widget-Dienst (SociableKIT / Elfsight) einfügen
@@ -113,6 +130,10 @@
       <div id="liste"></div>
       <div id="stand" class="grau"></div>
     </div>
+    <div class="karte" id="abfahrten">
+      <h2>Abfahrten Bahnhof Oensingen <span id="abfstand"></span></h2>
+      <div id="abfliste"></div>
+    </div>
   </div>
 
   <div id="unten">
@@ -120,6 +141,7 @@
       <h2>Radio</h2>
       <button class="knopf" id="srf3">SRF 3</button>
       <div id="radiostatus" class="grau">Aus</div>
+      <button class="knopf" id="vollbild" style="margin-left:auto">⛶ Vollbild</button>
     </div>
     <div class="karte" id="news">
       <h2>Solar-News</h2>
@@ -310,6 +332,43 @@ function newsZeigen() {
   }, 600);
 }
 
+// ===== Abfahrten Bahnhof Oensingen (nur Züge, die man zu Fuss noch erreicht) =====
+async function abfahrten() {
+  try {
+    const url = "https://transport.opendata.ch/v1/stationboard?station=" + encodeURIComponent(BAHNHOF_BUERO) + "&limit=15";
+    const j = await (await fetch(url)).json();
+    const frueheste = Date.now() + FUSSWEG_MIN * 60000;
+    const liste = (j.stationboard || []).map(z => {
+      const plan = new Date(z.stop.departure);
+      const versp = z.stop.delay || 0;
+      return { plan, versp, ab: plan.getTime() + versp * 60000,
+               linie: (z.category || "") + (z.number && !/^\d{4,}$/.test(z.number) ? z.number : ""),
+               ziel: z.to, gleis: z.stop.platform || "" };
+    }).filter(z => z.ab >= frueheste).slice(0, 3);
+    if (!liste.length) throw new Error();
+    $("abfliste").innerHTML = liste.map(z => {
+      const minBis = Math.round((z.ab - Date.now()) / 60000);
+      const knapp = minBis <= FUSSWEG_MIN + 3 ? " knapp" : "";
+      const versp = z.versp ? ` <span class="versp">+${z.versp}'</span>` : "";
+      return `<div class="abf"><div class="${knapp}">${hhmm(z.plan)}${versp}</div>` +
+             `<div class="linie">${esc(z.linie)}</div><div class="ziel">${esc(z.ziel)}</div>` +
+             `<div class="gleis">${z.gleis ? "Gl. " + esc(z.gleis) : ""}</div></div>`;
+    }).join("");
+    $("abfstand").textContent = FUSSWEG_MIN + " min Fussweg eingerechnet · Stand " + hhmm(new Date());
+  } catch (e) { $("abfliste").innerHTML = '<div class="grau">Fahrplan nicht verfügbar</div>'; }
+}
+
+// ===== Regenradar (Windy, Region Oensingen; läuft als Animation, alle 30 Min neu geladen) =====
+function radar() {
+  const q = new URLSearchParams({
+    lat: BUERO.lat, lon: BUERO.lon, detailLat: BUERO.lat, detailLon: BUERO.lon,
+    zoom: 8, level: "surface", overlay: "radar", product: "radar", menu: "", message: "true",
+    marker: "true", calendar: "now", pressure: "", type: "map", location: "coordinates", detail: "",
+    metricWind: "km/h", metricTemp: "°C", radarRange: "-1"
+  });
+  $("radarframe").src = "https://embed.windy.com/embed2.html?" + q + "&t=" + Date.now();
+}
+
 // ===== Webcam Roggenberg (Roundshot-Panorama, schwenkt langsam hin und her) =====
 const WEBCAM_BILD = "https://roggenberg.roundshot.com/cams/22/thumbnail";
 function webcam() {
@@ -342,11 +401,33 @@ function nachtsNeuladen() {
 uhr(); setInterval(uhr, 1000);
 wetter(); setInterval(wetter, 15 * 60000);
 webcam(); setInterval(webcam, 10 * 60000);
+abfahrten(); setInterval(abfahrten, 2 * 60000);
+radar(); setInterval(radar, 30 * 60000);
 heimwegPlan(true); setInterval(() => heimwegPlan(false), 60000);
 newsLaden(); setInterval(newsLaden, 30 * 60000); setInterval(newsZeigen, 20000);
 setInterval(verschieben, 5 * 60000);
 setInterval(nachtsNeuladen, 60000);
-$("srf3").focus();
+// ===== Vollbild (blendet die Adresszeile aus) =====
+function istVoll() { return document.fullscreenElement || document.webkitFullscreenElement; }
+function vollbildAn() {
+  const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (f && !istVoll()) { try { const p = f.call(el); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+}
+function vollbildAus() {
+  const f = document.exitFullscreen || document.webkitExitFullscreen;
+  if (f && istVoll()) f.call(document);
+}
+function vollbildKnopf() {
+  const b = $("vollbild");
+  b.style.display = istVoll() ? "none" : "";   // im Vollbild ausgeblendet
+}
+$("vollbild").onclick = (e) => { e.stopPropagation(); istVoll() ? vollbildAus() : vollbildAn(); };
+document.addEventListener("fullscreenchange", vollbildKnopf);
+document.addEventListener("webkitfullscreenchange", vollbildKnopf);
+// Jeder erste Tastendruck auf der Fernbedienung (OK) schaltet ebenfalls auf Vollbild
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && !istVoll() && document.activeElement !== $("srf3")) vollbildAn(); });
+
+$("vollbild").focus();   // beim Start ist der Vollbild-Knopf angewählt: einmal OK drücken
 </script>
 </body>
 </html>
