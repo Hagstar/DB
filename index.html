@@ -24,7 +24,7 @@
   h2 { margin:0 0 1.2vh; font-size:2.2vh; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--blau); }
   .grau { color:var(--grau); }
 
-  #links { display:grid; grid-template-rows:auto auto 1.8fr 1fr; gap:2vh; min-height:0; }
+  #links { display:grid; grid-template-rows:auto auto 1fr; gap:2vh; min-height:0; }
   #radar { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
   #radar .rahmen { flex:1; min-height:0; border-radius:1.2vh; overflow:hidden; background:var(--innen); }
   #radar iframe { width:100%; height:100%; border:0; display:block; pointer-events:none; }
@@ -112,12 +112,6 @@
     <div class="karte" id="radar">
       <h2>Regenradar</h2>
       <div class="rahmen"><iframe id="radarframe" title="Regenradar" loading="lazy"></iframe></div>
-    </div>
-    <div class="karte" id="linkedin">
-      <h2>Neu auf LinkedIn</h2>
-      <!-- Hier den Einbettungscode vom Widget-Dienst (SociableKIT / Elfsight) einfügen
-           und den Platzhalter darunter löschen -->
-      <div class="platz">Platzhalter: Hier erscheint der neuste LinkedIn-Beitrag, sobald der Widget-Code eingefügt ist.</div>
     </div>
   </div>
 
