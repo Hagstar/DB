@@ -15,7 +15,7 @@
   html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
                font-family:"Montserrat", system-ui, "Segoe UI", Roboto, sans-serif; overflow:hidden; }
   body { background:radial-gradient(120vh 70vh at 100% 0%, rgba(140,198,63,.16), transparent 60%), var(--bg); }
-  .marke-kopf { font-size:2.4vh; font-weight:800; letter-spacing:.18em; color:var(--blau); margin-bottom:1vh; }
+  .marke-kopf { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:2.1vh; font-weight:800; letter-spacing:.18em; color:var(--blau); margin-bottom:1vh; }
   .marke-kopf span { color:var(--text); font-weight:400; letter-spacing:.08em; margin-left:.8vw; }
   #buehne { height:100vh; padding:2.5vh; display:grid; gap:2vh;
             grid-template-columns:34fr 66fr; grid-template-rows:1fr auto;
@@ -24,31 +24,32 @@
   h2 { margin:0 0 1.2vh; font-size:2.2vh; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--blau); }
   .grau { color:var(--grau); }
 
-  #links { display:grid; grid-template-rows:auto auto 1.3fr 1fr; gap:2vh; min-height:0; }
+  #links { display:grid; grid-template-rows:auto auto 1.8fr 1fr; gap:2vh; min-height:0; }
   #radar { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
   #radar .rahmen { flex:1; min-height:0; border-radius:1.2vh; overflow:hidden; background:var(--innen); }
   #radar iframe { width:100%; height:100%; border:0; display:block; pointer-events:none; }
-  #uhr { font-size:13vh; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
-  #datum { font-size:3.4vh; margin-top:1vh; }
+  #uhr { font-size:10vh; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
+  #datum { font-size:2.8vh; margin-top:.6vh; white-space:nowrap; }
 
   #wetterjetzt { display:flex; align-items:center; gap:2vw; }
-  #wettersymbol { font-size:8vh; line-height:1; }
-  #wettertemp { font-size:7vh; font-weight:700; }
+  #wettersymbol { font-size:6vh; line-height:1; }
+  #wettertemp { font-size:5.5vh; font-weight:700; }
   #wettertext { font-size:2.6vh; }
-  #vorschau { display:grid; grid-template-columns:repeat(3,1fr); gap:1vw; margin-top:1.8vh; text-align:center; }
+  #vorschau { display:grid; grid-template-columns:repeat(3,1fr); gap:1vw; margin-top:1.2vh; text-align:center; }
   #vorschau div { background:var(--innen); border-radius:1.2vh; padding:1vh 0; font-size:2.4vh; }
-  #vorschau .sym { font-size:4vh; display:block; margin:.4vh 0; }
+  #vorschau .sym { font-size:3vh; display:block; margin:.4vh 0; }
 
   #linkedin { overflow:hidden; display:flex; flex-direction:column; }
   #linkedin .platz { flex:1; display:flex; align-items:center; justify-content:center; text-align:center;
                      border:1px dashed var(--linie); border-radius:1.2vh; font-size:2.4vh; color:var(--grau); padding:2vh; }
   #linkedin iframe { width:100%; height:100%; border:0; }
 
-  #rechts { display:grid; grid-template-rows:auto auto 1fr; gap:2vh; min-height:0; }
+  #rechts { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr; gap:2vh; min-height:0; }
+  #webcam { grid-column:1 / 3; }
   #abfahrten { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
   #abfahrten h2 { display:flex; justify-content:space-between; }
   #abfahrten h2 span { color:var(--grau); font-weight:400; letter-spacing:0; text-transform:none; }
-  .abf { display:grid; grid-template-columns:9vw 8vw 1fr 6vw; align-items:center; gap:1.2vw;
+  .abf { display:grid; grid-template-columns:auto auto 1fr auto; align-items:center; gap:1vw;
          font-size:3vh; padding:.9vh 0; border-bottom:1px solid var(--linie); font-variant-numeric:tabular-nums; }
   .abf:last-child { border-bottom:none; }
   .abf .linie { background:var(--innen); border-radius:.8vh; padding:.2vh .6vw; font-size:2.4vh; font-weight:700; text-align:center; }
@@ -58,21 +59,21 @@
   #webcam { padding-bottom:1.6vh; }
   #webcam h2 { display:flex; justify-content:space-between; }
   #webcam h2 span { color:var(--grau); font-weight:400; letter-spacing:0; text-transform:none; }
-  .cam { height:24vh; overflow:hidden; border-radius:1.2vh; position:relative; background:var(--innen); }
+  .cam { height:17vh; overflow:hidden; border-radius:1.2vh; position:relative; background:var(--innen); }
   .cam img { position:absolute; top:0; left:0; height:100%; width:auto; max-width:none;
              animation:schwenk var(--dauer, 120s) ease-in-out infinite alternate; }
   @keyframes schwenk { from { transform:translateX(0); } to { transform:translateX(var(--weg, 0px)); } }
   .cam .fehler { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--grau); font-size:2.4vh; }
   #heimweg { display:flex; flex-direction:column; min-height:0; }
   #liste { flex:1; display:flex; flex-direction:column; gap:1.4vh; overflow:hidden; }
-  .zeile { display:grid; grid-template-columns:1fr auto; align-items:center; gap:2vw;
-           background:var(--innen); border-radius:1.4vh; padding:1.6vh 2vw; border-left:.8vh solid var(--gruen); }
+  .zeile { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2vw;
+           background:var(--innen); border-radius:1.4vh; padding:1.3vh 1.4vw; border-left:.8vh solid var(--gruen); }
   .zeile.orange { border-left-color:var(--orange); }
   .zeile.rot { border-left-color:var(--rot); }
   .zeile.zug { border-left-color:var(--blau); }
-  .name { font-size:4.2vh; font-weight:700; }
-  .detail { font-size:2.5vh; color:var(--grau); margin-top:.3vh; }
-  .zeit { font-size:5.6vh; font-weight:700; font-variant-numeric:tabular-nums; text-align:right; }
+  .name { font-size:3.6vh; font-weight:700; white-space:nowrap; }
+  .detail { font-size:2.3vh; color:var(--grau); margin-top:.3vh; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .zeit { white-space:nowrap; font-size:4.8vh; font-weight:700; font-variant-numeric:tabular-nums; text-align:right; }
   .zugzeit { font-size:3.4vh; font-weight:600; text-align:right; line-height:1.35; font-variant-numeric:tabular-nums; }
   .versp { color:var(--orange); }
   #stand { font-size:2.2vh; margin-top:1.2vh; }
@@ -80,7 +81,7 @@
   #unten { grid-column:1 / 3; display:grid; grid-template-columns:34fr 66fr; gap:2vh; }
   #radio { display:flex; align-items:center; gap:2vw; }
   #radio h2 { margin:0; }
-  .knopf { font:inherit; font-size:3vh; padding:1.2vh 2.4vw; border-radius:1.2vh; border:none;
+  .knopf { white-space:nowrap; font:inherit; font-size:3vh; padding:1.2vh 2.4vw; border-radius:1.2vh; border:none;
            background:#2a3140; color:var(--text); cursor:pointer; }
   .knopf.aktiv { background:var(--blau); color:#08140d; font-weight:700; }
   .knopf:focus { outline:.5vh solid #fff; outline-offset:.4vh; }
@@ -131,8 +132,9 @@
       <div id="stand" class="grau"></div>
     </div>
     <div class="karte" id="abfahrten">
-      <h2>Abfahrten Bahnhof Oensingen <span id="abfstand"></span></h2>
+      <h2>Abfahrten Oensingen</h2>
       <div id="abfliste"></div>
+      <div id="abfstand" class="grau" style="font-size:2.2vh;margin-top:auto"></div>
     </div>
   </div>
 
@@ -247,7 +249,7 @@ async function autoZeile(m) {
   const stau = Math.round((s.trafficDelayInSeconds || 0) / 60);
   const km = Math.round(s.lengthInMeters / 1000);
   const klasse = stau >= 10 ? "rot" : stau >= 3 ? "orange" : "";
-  const info = stau >= 1 ? "+" + stau + " min Verkehr" : "freie Fahrt";
+  const info = stau >= 1 ? "+" + stau + " min Stau" : "freie Fahrt";
   return `<div class="zeile ${klasse}"><div><div class="name">🚗 ${esc(m.name)}</div>` +
          `<div class="detail">${km} km · ${info}</div></div><div class="zeit">${min} min</div></div>`;
 }
