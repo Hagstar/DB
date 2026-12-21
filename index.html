@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Firmen-Dashboard</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -82,24 +84,34 @@
   .versp { color:var(--orange); }
   #stand { font-size:2.2vh; margin-top:1.2vh; }
 
-  #unten { grid-column:2; display:grid; grid-template-columns:1fr auto; gap:2vh; }
-  #radio { display:flex; align-items:center; gap:1.2vw; padding:1.4vh 2vh; }
+  #unten { grid-column:2; display:grid; grid-template-columns:1fr 1fr; gap:2vh; }
+  #radio { display:flex; align-items:center; gap:.8vw; min-width:0; padding:2.2vh 2vh; }
+  #radio .knopf { font-size:2.4vh; padding:1vh 1.2vw; }
+  #radio #radiostatus { font-size:2vh; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  #radio #vollbild { margin-left:auto; }
   #radio h2 { margin:0; }
   .knopf { white-space:nowrap; font:inherit; font-size:3vh; padding:1.2vh 2.4vw; border-radius:1.2vh; border:none;
            background:#2a3140; color:var(--text); cursor:pointer; }
   .knopf.aktiv { background:var(--blau); color:#08140d; font-weight:700; }
   .knopf:focus { outline:.5vh solid #fff; outline-offset:.4vh; }
   #radiostatus { font-size:2.4vh; }
-  #news { min-width:0; padding:1.4vh 2vh; }
-  #news h2 { margin-bottom:.5vh; font-size:1.8vh; }
-  #schlagzeile { font-size:2.4vh; line-height:1.3; transition:opacity .6s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .marke { background:var(--blau); color:#08140d; border-radius:.8vh; padding:.2vh .8vh; font-size:1.9vh; font-weight:700; margin-right:1vw; }
+  #news { min-width:0; }
+  #news h2 { margin-bottom:.8vh; }
+  #schlagzeile { font-size:3.2vh; line-height:1.3; transition:opacity .6s; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .marke { background:var(--blau); color:#08140d; border-radius:.8vh; padding:.2vh .8vh; font-size:2.4vh; font-weight:700; margin-right:1vw; }
   #version { position:fixed; right:1vh; bottom:.4vh; font-size:1.4vh; color:var(--grau); opacity:.6; z-index:5; }
-  #newsinfo { font-size:1.7vh; margin-top:.6vh; }
+  #newsinfo { font-size:2vh; margin-top:.6vh; }
+  #radarkarte { position:absolute; inset:0; background:var(--innen); }
+  #radarkarte .leaflet-control-attribution { font-size:1.1vh; background:rgba(8,20,13,.6); color:var(--grau); }
+  #radarkarte .leaflet-control-attribution a { color:var(--grau); }
+  #radarzeit { position:absolute; right:1vh; top:1vh; z-index:500; background:rgba(8,20,13,.75);
+               padding:.4vh 1vh; border-radius:.8vh; font-size:2vh; font-variant-numeric:tabular-nums; }
+  #radarzeit.prognose { color:var(--orange); }
+  .buero-punkt { width:1.6vh; height:1.6vh; border-radius:50%; background:var(--blau); border:.3vh solid #fff; box-shadow:0 0 1vh rgba(0,0,0,.6); }
 </style>
 </head>
 <body>
-<div id="version">Version 2</div>
+<div id="version">Version 3</div>
 <div id="buehne">
 
   <div id="links">
@@ -118,7 +130,7 @@
     </div>
     <div class="karte" id="radar">
       <h2>Regenradar</h2>
-      <div class="rahmen"><iframe id="radarframe" title="Regenradar" loading="lazy"></iframe></div>
+      <div class="rahmen"><div id="radarkarte"></div><div id="radarzeit"></div><iframe id="radarframe" title="Regenradar" style="display:none"></iframe></div>
     </div>
   </div>
 
@@ -362,14 +374,50 @@ async function abfahrten() {
 }
 
 // ===== Regenradar (Windy, Region Oensingen; läuft als Animation, alle 30 Min neu geladen) =====
-function radar() {
-  const q = new URLSearchParams({
-    lat: BUERO.lat, lon: BUERO.lon, detailLat: BUERO.lat, detailLon: BUERO.lon,
-    zoom: 8, level: "surface", overlay: "radar", product: "radar", menu: "", message: "true",
-    marker: "true", calendar: "now", pressure: "", type: "map", location: "coordinates", detail: "",
-    metricWind: "km/h", metricTemp: "°C", radarRange: "-1"
-  });
-  $("radarframe").src = "https://embed.windy.com/embed2.html?" + q + "&t=" + Date.now();
+// Eigene Karte mit RainViewer-Radarbildern, läuft endlos in Schleife.
+// Falls RainViewer nicht erreichbar ist, wird Windy eingeblendet (dort startet die Animation nicht von selbst).
+let radarMap = null, radarLayer = [], radarFrames = [], radarPos = 0, radarTimer = null;
+function windyFallback() {
+  $("radarkarte").style.display = "none"; $("radarzeit").style.display = "none";
+  const f = $("radarframe"); f.style.display = "block";
+  const q = new URLSearchParams({ lat: BUERO.lat, lon: BUERO.lon, zoom: 8, level: "surface", overlay: "radar",
+    product: "radar", menu: "", message: "true", marker: "true", calendar: "now", type: "map", location: "coordinates", detail: "",
+    metricWind: "km/h", metricTemp: "°C", radarRange: "-1" });
+  f.src = "https://embed.windy.com/embed2.html?" + q + "&t=" + Date.now();
+}
+function radarZeigen(i) {
+  radarLayer.forEach((l, j) => l.setOpacity(j === i ? 0.75 : 0));
+  const f = radarFrames[i], z = $("radarzeit");
+  z.textContent = (f.prognose ? "Prognose " : "") + hhmm(new Date(f.time * 1000));
+  z.className = f.prognose ? "prognose" : "";
+}
+async function radar() {
+  try {
+    if (!window.L) throw new Error("Karte nicht geladen");
+    const j = await (await fetch("https://api.rainviewer.com/public/weather-maps.json")).json();
+    const past = (j.radar && j.radar.past) || [], fut = (j.radar && j.radar.nowcast) || [];
+    const frames = past.slice(-10).concat(fut.map(f => Object.assign({ prognose: true }, f)));
+    if (!frames.length) throw new Error("keine Radarbilder");
+    if (!radarMap) {
+      radarMap = L.map("radarkarte", { zoomControl: false, attributionControl: true, dragging: false,
+        scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false })
+        .setView([BUERO.lat, BUERO.lon], 8);
+      radarMap.attributionControl.setPrefix(false);
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        { subdomains: "abcd", maxZoom: 12, attribution: "© OpenStreetMap, © CARTO, Radar © RainViewer" }).addTo(radarMap);
+      L.marker([BUERO.lat, BUERO.lon], { icon: L.divIcon({ className: "", html: '<div class="buero-punkt"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }) }).addTo(radarMap);
+    }
+    radarLayer.forEach(l => radarMap.removeLayer(l));
+    radarFrames = frames;
+    radarLayer = frames.map(f => L.tileLayer(j.host + f.path + "/256/{z}/{x}/{y}/2/1_1.png",
+      { opacity: 0, maxNativeZoom: 7, maxZoom: 12, zIndex: 10 }).addTo(radarMap));
+    radarPos = 0; radarZeigen(0);
+    clearInterval(radarTimer);
+    radarTimer = setInterval(() => {
+      radarPos = (radarPos + 1) % radarFrames.length;
+      radarZeigen(radarPos);
+    }, 700);  // alle 0,7 Sekunden ein Bild weiter, am Ende von vorne
+  } catch (e) { windyFallback(); }
 }
 
 // ===== Webcam Roggenberg (Roundshot-Panorama, schwenkt langsam hin und her) =====
@@ -405,7 +453,7 @@ uhr(); setInterval(uhr, 1000);
 wetter(); setInterval(wetter, 15 * 60000);
 webcam(); setInterval(webcam, 10 * 60000);
 abfahrten(); setInterval(abfahrten, 2 * 60000);
-radar(); setInterval(radar, 30 * 60000);
+radar(); setInterval(radar, 10 * 60000);  // neue Radarbilder alle 10 Minuten
 heimwegPlan(true); setInterval(() => heimwegPlan(false), 60000);
 newsLaden(); setInterval(newsLaden, 30 * 60000); setInterval(newsZeigen, 20000);
 setInterval(verschieben, 5 * 60000);
