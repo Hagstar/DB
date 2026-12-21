@@ -104,7 +104,7 @@
 </style>
 </head>
 <body>
-<div id="version">Version 4</div>
+<div id="version">Version 5</div>
 <div id="buehne">
 
   <div id="links">
@@ -343,29 +343,59 @@ function newsZeigen() {
 }
 
 // ===== Abfahrten Bahnhof Oensingen (nur Züge, die man zu Fuss noch erreicht) =====
+// Bahnhof-ID einmal nachschlagen (eindeutiger als der Name) und merken
+async function bahnhofId() {
+  const k = "bhf_" + BAHNHOF_BUERO, c = lsGet(k);
+  if (c) return c;
+  const r = await fetch("https://transport.opendata.ch/v1/locations?type=station&query=" + encodeURIComponent(BAHNHOF_BUERO));
+  if (!r.ok) throw new Error("Bahnhofsuche HTTP " + r.status);
+  const j = await r.json();
+  const st = (j.stations || []).find(x => x.id && /^85/.test(x.id)) || (j.stations || [])[0];
+  if (!st || !st.id) throw new Error("Bahnhof nicht gefunden");
+  lsSet(k, st.id);
+  return st.id;
+}
+function zeitstempel(stop) {
+  if (stop.departureTimestamp) return stop.departureTimestamp * 1000;
+  const t = Date.parse(String(stop.departure || "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+  return isNaN(t) ? null : t;
+}
 async function abfahrten() {
+  let grund = "";
   try {
-    const url = "https://transport.opendata.ch/v1/stationboard?station=" + encodeURIComponent(BAHNHOF_BUERO) + "&limit=15";
-    const j = await (await fetch(url)).json();
-    const frueheste = Date.now() + FUSSWEG_MIN * 60000;
-    const liste = (j.stationboard || []).map(z => {
-      const plan = new Date((z.stop.departureTimestamp || Date.parse(z.stop.departure) / 1000) * 1000);
-      const versp = z.stop.delay || 0;
-      return { plan, versp, ab: plan.getTime() + versp * 60000,
+    let id = null;
+    try { id = await bahnhofId(); } catch (e) { grund = e.message; }
+    const url = "https://transport.opendata.ch/v1/stationboard?limit=20&transportations[]=train&" +
+      (id ? "id=" + encodeURIComponent(id) : "station=" + encodeURIComponent(BAHNHOF_BUERO));
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("Fahrplandienst HTTP " + r.status);
+    const j = await r.json();
+    const alle = (j.stationboard || []).map(z => {
+      const plan = zeitstempel(z.stop || {});
+      const versp = (z.stop && z.stop.delay) || 0;
+      return { plan, versp, ab: plan + versp * 60000,
                linie: (z.category || "") + (z.number && !/^\d{4,}$/.test(z.number) ? z.number : ""),
-               ziel: z.to, gleis: z.stop.platform || "" };
-    }).filter(z => z.ab >= frueheste).slice(0, 3);
-    if (!liste.length) throw new Error();
+               ziel: z.to || "", gleis: (z.stop && z.stop.platform) || "" };
+    }).filter(z => z.plan);
+    if (!alle.length) throw new Error("keine Abfahrten erhalten");
+    const frueheste = Date.now() + FUSSWEG_MIN * 60000;
+    let liste = alle.filter(z => z.ab >= frueheste);
+    if (!liste.length) liste = alle;       // falls die Uhr am TV nicht stimmt: trotzdem anzeigen
+    liste = liste.slice(0, 3);
     $("abfliste").innerHTML = liste.map(z => {
       const minBis = Math.round((z.ab - Date.now()) / 60000);
       const knapp = minBis <= FUSSWEG_MIN + 3 ? " knapp" : "";
       const versp = z.versp ? ` <span class="versp">+${z.versp}'</span>` : "";
-      return `<div class="abf"><div class="${knapp}">${hhmm(z.plan)}${versp}</div>` +
+      return `<div class="abf"><div class="${knapp}">${hhmm(new Date(z.plan))}${versp}</div>` +
              `<div class="linie">${esc(z.linie)}</div><div class="ziel">${esc(z.ziel)}</div>` +
              `<div class="gleis">${z.gleis ? "Gl. " + esc(z.gleis) : ""}</div></div>`;
     }).join("");
     $("abfstand").textContent = "inkl. " + FUSSWEG_MIN + " min Fussweg · Stand " + hhmm(new Date());
-  } catch (e) { $("abfliste").innerHTML = '<div class="grau">Fahrplan nicht verfügbar</div>'; }
+  } catch (e) {
+    const msg = e instanceof TypeError ? "Fahrplandienst nicht erreichbar" : e.message;
+    $("abfliste").innerHTML = '<div class="grau">Fahrplan nicht verfügbar</div>';
+    $("abfstand").textContent = "Grund: " + msg + (grund ? " · " + grund : "");
+  }
 }
 
 // ===== Regenradar (Windy, Region Oensingen; läuft als Animation, alle 30 Min neu geladen) =====
