@@ -41,7 +41,7 @@
   #planbox { position:relative; }
   #planbox img { width:100%; height:100%; display:block; }
   .platz-knopf { position:absolute; background:transparent; border:.6vh solid transparent; border-radius:1vh; cursor:pointer; padding:0; }
-  .platz-knopf:focus, .platz-knopf:hover { border-color:#1e88e5; background:rgba(30,136,229,.12); outline:none; box-shadow:0 0 0 .4vh #fff, 0 0 2vh rgba(30,136,229,.6); }
+  .platz-knopf.gewaehlt { border-color:#1e88e5; background:rgba(30,136,229,.12); outline:none; box-shadow:0 0 0 .4vh #fff, 0 0 2vh rgba(30,136,229,.6); }
   #qransicht { position:fixed; inset:0; z-index:1001; background:#fff; display:none; flex-direction:column; align-items:center; justify-content:center; color:#111; }
   #qransicht.offen { display:flex; }
   #qransicht .qr { width:72vh; height:72vh; }
@@ -62,7 +62,7 @@
                      border:1px dashed var(--linie); border-radius:1.2vh; font-size:2.4vh; color:var(--grau); padding:2vh; }
   #linkedin iframe { width:100%; height:100%; border:0; }
 
-  #rechts { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr auto; gap:2vh; min-height:0; }
+  #rechts { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:1fr auto; gap:2vh; min-height:0; }
   #webcam { grid-column:1 / 3; display:flex; flex-direction:column; min-height:0; }
   #webcam .cam { flex:1; height:auto; min-height:0; }
   #abfahrten { display:flex; flex-direction:column; padding:1.6vh 2.2vh; }
@@ -86,7 +86,11 @@
   @keyframes schwenk { from { transform:translateX(0); } to { transform:translateX(var(--weg, 0px)); } }
   .cam .fehler { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--grau); font-size:2.4vh; }
   #heimweg { display:flex; flex-direction:column; min-height:0; align-self:stretch; }
-  #liste { display:flex; flex-direction:column; gap:1.4vh; overflow:hidden; }
+  #liste { overflow:hidden; position:relative; }
+  #liste .band { will-change:transform; }
+  #liste .zeile { margin-bottom:1.4vh; }
+  #liste .band.laeuft { animation:hochlaufen var(--dauer, 20s) linear infinite; }
+  @keyframes hochlaufen { from { transform:translateY(0); } to { transform:translateY(-50%); } }
   .zeile { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2vw;
            background:var(--innen); border-radius:1.4vh; padding:1.3vh 1.4vw; border-left:.8vh solid var(--gruen); }
   .zeile.orange { border-left-color:var(--orange); }
@@ -119,7 +123,7 @@
 </style>
 </head>
 <body>
-<div id="version">Version 8</div>
+<div id="version">Version 11</div>
 <div id="vollbildbild"><div id="planbox"><img id="vbimg" alt="Parkplatzplan Oensingen"></div><div class="hinweis" style="top:.8vh;bottom:auto">Parkplatz wählen und OK drücken · Zurück zum Schliessen</div></div>
 <div id="qransicht"><div class="titel" id="qrtitel"></div><div class="qr" id="qrbild"></div><div class="hinweis">OK oder Zurück: zurück zum Plan</div></div>
 <div id="buehne">
@@ -192,14 +196,15 @@ const FUSSWEG_MIN = 7;          // Minuten zu Fuss bis zum Bahnhof Oensingen
 const TOMTOM_KEY = "abIdhM3qxUqcKE72eFYY8W4McK6I2zF4";
 
 // Nur Vorname und Ort, keine genaue Adresse (GitHub Pages ist öffentlich)
+// Aus Notion „Employees Switzerland“ übernommen (Stand 23.12.2026), nur Vorname und Ort.
+// Mitarbeitende ohne PLZ/Ort in der Liste sind nicht dabei.
 const MITARBEITER = [
   { name: "Mirco",    ort: "2575 Hagneck" },
   { name: "Max",      ort: "3422 Kirchberg BE" },
-  // { name: "Gabriela", ort: "Thalwil", bahnhof: "Thalwil" },
-  // Wohnort ergänzen und die zwei Schrägstriche am Zeilenanfang löschen:
-  // { name: "Manuel",  ort: "" },
-  // { name: "Nico",    ort: "" },
-  // { name: "Melanie", ort: "" },
+  { name: "Gabriela", ort: "8800 Thalwil", bahnhof: "Thalwil" },
+  { name: "Manuel",   ort: "8967 Widen" },
+  { name: "Nico",     ort: "5416 Obersiggenthal" },
+  { name: "Melanie",  ort: "5413 Birmenstorf AG" },
 ];
 
 // Bild, das beim Antippen der eCarUp-Kachel auf dem ganzen Bildschirm erscheint:
@@ -300,20 +305,30 @@ async function zugZeile(m) {
   const zuege = (j.connections || []).filter(c =>
     (c.from.departureTimestamp * 1000 || Date.parse(c.from.departure)) + (c.from.delay || 0) * 60000 >= frueheste).slice(0, 2);
   if (!zuege.length) throw new Error();
-  const text = zuege.map(c => {
-    const versp = c.from.delay ? ` <span class="versp">+${c.from.delay}'</span>` : "";
-    return hhmm(new Date(c.from.departureTimestamp * 1000 || Date.parse(c.from.departure))) + versp + ` <span class="grau">(${dauerMin(c.duration)} min)</span>`;
-  }).join("<br>");
+  const ab = c => hhmm(new Date(c.from.departureTimestamp * 1000 || Date.parse(c.from.departure))) +
+    (c.from.delay ? `<span class="versp">+${c.from.delay}'</span>` : "");
+  const naechster = zuege[1] ? " · dann " + ab(zuege[1]) : "";
   return `<div class="zeile zug"><div><div class="name">🚆 ${esc(m.name)}</div>` +
-         `<div class="detail">Zug · ${FUSSWEG_MIN} min Fussweg eingerechnet</div></div><div class="zugzeit">${text}</div></div>`;
+         `<div class="detail">${dauerMin(zuege[0].duration)} min${naechster}</div></div><div class="zeit">${ab(zuege[0])}</div></div>`;
 }
 
+const SICHTBAR = 2;          // so viele Zeilen zeigt die Kachel gleichzeitig (Kachel bleibt gleich gross)
+const SEK_PRO_ZEILE = 4;    // Laufgeschwindigkeit: Sekunden pro Mitarbeiter
 async function heimweg() {
   const zeilen = await Promise.all(MITARBEITER.map(async m => {
     try { return m.bahnhof ? await zugZeile(m) : await autoZeile(m); }
-    catch (e) { return `<div class="zeile"><div class="name">${esc(m.name)}</div><div class="detail">nicht verfügbar</div></div>`; }
+    catch (e) { return `<div class="zeile"><div><div class="name">${esc(m.name)}</div><div class="detail">nicht verfügbar</div></div><div></div></div>`; }
   }));
-  $("liste").innerHTML = zeilen.join("");
+  const liste = $("liste");
+  const laeuft = zeilen.length > SICHTBAR;
+  // Für die Endlosschleife steht die Liste zweimal hintereinander; das Band läuft genau eine Liste hoch und beginnt nahtlos von vorne
+  liste.innerHTML = '<div class="band">' + zeilen.join("") + (laeuft ? zeilen.join("") : "") + '</div>';
+  const band = liste.firstChild, r = band.children;
+  // Höhe fest auf die ersten zwei Zeilen setzen
+  const n = Math.min(SICHTBAR, r.length);
+  if (n) liste.style.height = (r[n - 1].offsetTop + r[n - 1].offsetHeight - r[0].offsetTop) + "px";
+  band.classList.toggle("laeuft", laeuft);
+  band.style.setProperty("--dauer", (zeilen.length * SEK_PRO_ZEILE) + "s");
   $("stand").textContent = "Stand " + hhmm(new Date());
 }
 
@@ -322,7 +337,7 @@ let letzteAbfrage = 0;
 function heimwegPlan(erstesMal) {
   const h = new Date().getHours();
   if (!erstesMal && (h < 8 || h >= 19)) { $("stand").textContent = "Aktualisierung ruht (nur 8–19 Uhr)"; return; }
-  const intervall = h >= 15 ? 10 : 15;
+  const intervall = 5;   // Minuten
   if (erstesMal || Date.now() - letzteAbfrage >= intervall * 60000) { letzteAbfrage = Date.now(); heimweg(); }
 }
 
@@ -334,10 +349,31 @@ $("srf3").onclick = () => {
     audio.pause(); audio.removeAttribute("src"); audio.load();
     b.classList.remove("aktiv"); $("radiostatus").textContent = "Aus"; return;
   }
-  audio.src = RADIO.url;
-  audio.play().then(() => { b.classList.add("aktiv"); $("radiostatus").textContent = "Läuft: " + RADIO.name; })
-    .catch(() => $("radiostatus").textContent = "Stream nicht erreichbar");
+  radioStart();
 };
+function radioStart(still) {
+  const b = $("srf3");
+  audio.src = RADIO.url;
+  return audio.play().then(() => { b.classList.add("aktiv"); $("radiostatus").textContent = "Läuft: " + RADIO.name; return true; })
+    .catch(e => {
+      // Browser blockiert Ton ohne Tastendruck: dann beim ersten Druck auf der Fernbedienung starten
+      if (still && e && e.name === "NotAllowedError") { $("radiostatus").textContent = "Aus"; return false; }
+      $("radiostatus").textContent = "Stream nicht erreichbar"; return false;
+    });
+}
+// Radio sofort beim Öffnen der Seite starten
+function radioAutostart() {
+  radioStart(true).then(ok => {
+    if (ok) return;
+    const nachholen = () => {
+      document.removeEventListener("keydown", nachholen, true);
+      document.removeEventListener("click", nachholen, true);
+      if (!$("srf3").classList.contains("aktiv")) radioStart();
+    };
+    document.addEventListener("keydown", nachholen, true);
+    document.addEventListener("click", nachholen, true);
+  });
+}
 
 // ===== Solar-News =====
 let meldungen = [], newsIndex = 0;
@@ -464,13 +500,14 @@ function nachtsNeuladen() {
 }
 
 // ===== Start =====
-uhr(); setInterval(uhr, 1000);
-wetter(); setInterval(wetter, 15 * 60000);
+uhr(); setTimeout(() => { uhr(); setInterval(uhr, 60000); }, 60000 - Date.now() % 60000 + 50);  // Uhr: jede Minute, genau beim Minutenwechsel
+wetter(); setInterval(wetter, 60 * 60000);              // Wetter: jede Stunde
 webcam(); setInterval(webcam, 10 * 60000);
-abfahrten(); setInterval(abfahrten, 2 * 60000);
-radar(); setInterval(radar, 30 * 60000);
-heimwegPlan(true); setInterval(() => heimwegPlan(false), 60000);
-newsLaden(); setInterval(newsLaden, 30 * 60000); setInterval(newsZeigen, 20000);
+abfahrten(); setInterval(abfahrten, 60000);              // Abfahrten Oensingen: jede Minute
+radar(); setInterval(radar, 30 * 60000);                // Regenradar: alle 30 Minuten
+heimwegPlan(true); setInterval(() => heimwegPlan(false), 60000);   // Heimweg: alle 5 Minuten (8–19 Uhr)
+newsLaden(); setInterval(newsLaden, 60 * 60000); setInterval(newsZeigen, 20000);   // News: jede Stunde neu laden
+radioAutostart();
 setInterval(verschieben, 5 * 60000);
 setInterval(nachtsNeuladen, 60000);
 // ===== eCarUp-Kachel: Parkplatzplan, jeder Platz anwählbar mit grossem QR-Code =====
@@ -493,11 +530,17 @@ function planBauen() {
     b.style.left = (pl.x0 / PLAN_B * 100) + "%"; b.style.width = ((pl.x1 - pl.x0) / PLAN_B * 100) + "%";
     b.style.top = (pl.y0 / PLAN_H * 100) + "%"; b.style.height = ((pl.y1 - pl.y0) / PLAN_H * 100) + "%";
     b.onclick = (e) => { e.stopPropagation(); qrAuf(i); };
-    b.onfocus = () => { aktiverPlatz = i; };
+    b.onfocus = () => waehlePlatz(i);
+    b.onmouseenter = () => b.focus();   // Maus/Zeiger der Fernbedienung: Auswahl wandert mit
+    b.onpointerenter = () => b.focus();
     box.appendChild(b);
   });
 }
 function knoepfe() { return $("planbox").querySelectorAll(".platz-knopf"); }
+function waehlePlatz(i) {
+  aktiverPlatz = i;
+  knoepfe().forEach((k, j) => k.classList.toggle("gewaehlt", j === i));
+}
 function bildAuf() {
   planBauen(); planGroesse();
   $("vollbildbild").classList.add("offen");
